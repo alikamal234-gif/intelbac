@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+backend/venv/
+backend/.venv/
+env/
+venv/
+ENV/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.coverage
+
+# Model Weights (Do not commit large checkpoint files)
+backend/weights/*.pt
+backend/weights/*.pth
+backend/weights/*.onnx
+backend/weights/*.bin
+backend/weights/*.safetensors
+!backend/weights/.gitkeep
+
+# Ephemeral Temporary Files (Zero permanent storage)
+tmp/
+temp/
+*.tmp
+
+# Node / Frontend
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/build/
+.npm
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Operating System & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
