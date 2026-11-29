@@ -2,6 +2,7 @@
 
 import React from "react";
 import { DetectedObject } from "@/types";
+import { resolveApiUrl } from "@/services/api";
 import { Check, Layers, Image as ImageIcon, Combine, Eye, Loader2 } from "lucide-react";
 
 interface ObjectSelectorProps {
@@ -94,7 +95,7 @@ export function ObjectSelector({
         {objects.map((object) => {
           const isSelected = selectedIds.has(object.id);
           const isHovered = hoveredId === object.id;
-          const thumbnailSrc = object.thumbnail_url ? `http://localhost:8000${object.thumbnail_url}` : null;
+          const thumbnailSrc = object.thumbnail_url ? resolveApiUrl(object.thumbnail_url) : null;
           const isRegion = Boolean(object.source && object.source !== "yolo");
 
           return (

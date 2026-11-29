@@ -13,14 +13,19 @@ import {
 } from "@/types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
-const REQUEST_TIMEOUT_MS = 120_000;
+const REQUEST_TIMEOUT_MS = Number(process.env.NEXT_PUBLIC_REQUEST_TIMEOUT_MS) || 120_000;
+
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${API_BASE_URL}${path}`;
+}
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await fetch(resolveApiUrl(path), {
       ...init,
       signal: controller.signal,
     });
@@ -51,7 +56,7 @@ async function requestBlob(path: string, init: RequestInit = {}): Promise<Blob> 
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await fetch(resolveApiUrl(path), {
       ...init,
       signal: controller.signal,
     });
@@ -154,7 +159,7 @@ export class ApiService {
     onEvent: (event: ProcessingEvent) => void,
     onError?: (message: string) => void
   ): EventSource {
-    const source = new EventSource(`${API_BASE_URL}/processing/${processingId}/events`);
+    const source = new EventSource(resolveApiUrl(`/processing/${processingId}/events`));
 
     source.addEventListener("log", (message: MessageEvent) => {
       try {
