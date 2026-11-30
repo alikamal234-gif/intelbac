@@ -10,5 +10,6 @@ async def get_model_status():
     return {
         "device": model_registry.device,
         "is_initialized": model_registry.is_initialized,
+        **model_registry.get_status(),
         "models": model_registry.get_model_status(),
     }

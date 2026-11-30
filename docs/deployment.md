@@ -1,6 +1,6 @@
 # Deployment
 
-The application is split into two independently deployable services:
+The application is split into three independently deployable parts:
 
 - `services/gateway`: public FastAPI gateway, safe on Render Free (512 MB).
 - `services/ai`: AI worker with YOLO, SAM 2, optional BRIA, ephemeral sessions, and processing logs.
@@ -45,12 +45,17 @@ AI_REQUEST_TIMEOUT_SECONDS=300
 AI_HEALTH_TIMEOUT_SECONDS=3
 MAX_IMAGE_SIZE_MB=25
 ALLOWED_EXTENSIONS=jpg,jpeg,png,webp
-NEXT_PUBLIC_API_URL=https://your-gateway-domain/api/v1
-NEXT_PUBLIC_REQUEST_TIMEOUT_MS=300000
 ```
 
-7. Do not mount `backend/weights` and do not install ML dependencies on Render.
+7. Do not mount `backend/weights`, do not install ML dependencies on Render, and do not add `HF_TOKEN` to Render.
 8. Confirm the gateway container stays well under 512 MB during upload streaming and SSE streaming.
+
+## Vercel (frontend)
+
+1. Import the repository as a Next.js project.
+2. Set `NEXT_PUBLIC_API_URL=https://your-gateway-domain` or `NEXT_PUBLIC_API_URL=https://your-gateway-domain/api/v1`. Both forms work; the frontend normalizes bare gateway URLs to `/api/v1`.
+3. Set `NEXT_PUBLIC_REQUEST_TIMEOUT_MS=300000` for slow CPU inference.
+4. Verify browser network requests target `/api/v1/images/upload` and `/api/v1/models/status`. The gateway also accepts root aliases for compatibility with older deployments.
 
 ## Oracle Cloud Always Free (AI service)
 
@@ -72,7 +77,7 @@ sudo cp backend/weights/yolov8x-seg.pt /opt/intellbac/weights/
 sudo cp backend/weights/sam2_hiera_large.pt /opt/intellbac/weights/
 ```
 
-5. Copy `services/ai/.env.example` to `/opt/intellbac/ai.env` and set `AI_SERVICE_TOKEN` to the same value used by Render. Set `HF_TOKEN` if BRIA refinement is required.
+5. Copy `services/ai/.env.example` to `/opt/intellbac/ai.env`, set `AI_SERVICE_TOKEN` to the same value used by Render, and keep the file readable only by root (`chmod 600 /opt/intellbac/ai.env`). Set `HF_TOKEN` there for gated BRIA access and keep `BRIA_MODEL_REVISION=6a88d6a65119856a743be87ec1e6bee6f08e1f93`. Do not put `HF_TOKEN` in the Dockerfile, image layers, Render, or the gateway.
 6. Build and run:
 
 ```bash
@@ -100,7 +105,7 @@ curl -H "Authorization: Bearer $AI_SERVICE_TOKEN" https://your-ai-service-host/h
 curl -H "Authorization: Bearer $AI_SERVICE_TOKEN" https://your-ai-service-host/api/v1/models/status
 ```
 
-Expected: `torch.cuda.is_available()` is `False`, YOLO and SAM 2 report ready, and BRIA is either ready or explicitly reported unavailable.
+Expected: `torch.cuda.is_available()` is `False`, YOLO and SAM 2 report ready, and BRIA reports ready at the pinned revision when `HF_TOKEN` is valid. If BRIA fails, `/api/v1/models/status` must report an explicit `error` state and detail.
 
 ## Security notes
 
@@ -109,12 +114,14 @@ Expected: `torch.cuda.is_available()` is `False`, YOLO and SAM 2 report ready, a
 - Use HTTPS between the browser and the gateway, and between the gateway and the AI service.
 - Do not expose the AI service directly to the browser.
 - Keep `HF_TOKEN` and `AI_SERVICE_TOKEN` out of logs and source control.
+- `HF_TOKEN` and `BRIA_MODEL_REVISION` belong only in the AI service environment on Oracle.
 
 ## Required verification before calling it deployable
 
 - Gateway process starts without `torch`, `ultralytics`, `transformers`, or `sam2` installed.
 - Gateway stays healthy in a 512 MB memory-limited container.
 - AI container builds on ARM64 with `SAM2_BUILD_CUDA=0`.
+- Dependency imports succeed inside the AI container: `ultralytics`, `sam2.build_sam`, `sam2.sam2_image_predictor`, `sam2.automatic_mask_generator`, `kornia.filters`, `transformers`, `timm`, and Hydra config `configs/sam2/sam2_hiera_l.yaml`.
 - Full flow through the gateway works: upload, detection/fallback, segmentation, prompt, merge, preview, background removal, result, download, logs, SSE, cleanup.
 - Full-pipeline RSS on the 2 OCPU / 12 GB VM stays below available memory.
 - Missing or wrong internal token is rejected by the AI service.

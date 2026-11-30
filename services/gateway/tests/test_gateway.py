@@ -9,6 +9,9 @@ import app.proxy as proxy
 from app.core.config import settings
 
 
+seen_headers: dict[str, str | None] = {}
+
+
 def _authorized(request: Request, token: str = "test-token") -> bool:
     return request.headers.get("authorization") == f"Bearer {token}"
 
@@ -59,6 +62,8 @@ def build_upstream() -> FastAPI:
     async def models_status(request: Request):
         if not _authorized(request):
             return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+        seen_headers["authorization"] = request.headers.get("authorization")
+        seen_headers["cookie"] = request.headers.get("cookie")
         return {"models": {"yolo_loaded": True}}
 
     @upstream.get("/api/v1/processing/p1/events")
@@ -77,6 +82,7 @@ def build_upstream() -> FastAPI:
 
 @pytest.fixture()
 def gateway_client(monkeypatch):
+    seen_headers.clear()
     upstream = build_upstream()
 
     def create_client(timeout):
@@ -153,3 +159,27 @@ def test_upstream_401_is_propagated(gateway_client, monkeypatch):
     monkeypatch.setattr(settings, "AI_SERVICE_TOKEN", "wrong-token")
     response = gateway_client.get("/api/v1/models/status")
     assert response.status_code == 401
+
+
+def test_root_aliases_are_available(gateway_client):
+    status = gateway_client.get("/models/status")
+    assert status.status_code == 200
+    assert status.json()["models"]["yolo_loaded"] is True
+
+    upload = gateway_client.post(
+        "/images/upload",
+        files={"file": ("alias.png", b"alias-bytes", "image/png")},
+    )
+    assert upload.status_code == 200
+    assert upload.json()["filename"] == "alias.png"
+    assert upload.json()["size"] == len(b"alias-bytes")
+
+
+def test_internal_auth_is_injected_and_client_headers_are_stripped(gateway_client):
+    response = gateway_client.get(
+        "/api/v1/models/status",
+        headers={"Authorization": "Bearer attacker", "Cookie": "session=abc"},
+    )
+    assert response.status_code == 200
+    assert seen_headers["authorization"] == "Bearer test-token"
+    assert seen_headers["cookie"] is None

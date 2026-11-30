@@ -12,7 +12,12 @@ import {
   ManualBox,
 } from "@/types";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+const API_BASE_URL = (() => {
+  const base = (
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"
+  ).replace(/\/+$/, "");
+  return base.endsWith("/api/v1") ? base : `${base}/api/v1`;
+})();
 const REQUEST_TIMEOUT_MS = Number(process.env.NEXT_PUBLIC_REQUEST_TIMEOUT_MS) || 120_000;
 
 export function resolveApiUrl(path: string): string {

@@ -2,7 +2,7 @@ import logging
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from .core.config import settings
@@ -44,6 +44,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+api = APIRouter()
+
 
 async def health_check(request: Request):
     base = {
@@ -77,22 +79,22 @@ async def health(request: Request):
     return await health_check(request)
 
 
-@app.post("/api/v1/images/upload")
+@api.post("/images/upload")
 async def upload_image(request: Request):
     return await proxy_upload(request)
 
 
-@app.delete("/api/v1/images/sessions/{session_id}")
+@api.delete("/images/sessions/{session_id}")
 async def destroy_session(session_id: str, request: Request):
     return await proxy_request(request, "DELETE", f"/api/v1/images/sessions/{session_id}")
 
 
-@app.get("/api/v1/images/{session_id}/preview")
+@api.get("/images/{session_id}/preview")
 async def image_preview(session_id: str, request: Request):
     return await proxy_request(request, "GET", f"/api/v1/images/{session_id}/preview")
 
 
-@app.get("/api/v1/images/{session_id}/thumbnail/{object_id}")
+@api.get("/images/{session_id}/thumbnail/{object_id}")
 async def object_thumbnail(session_id: str, object_id: str, request: Request):
     return await proxy_request(
         request,
@@ -101,22 +103,22 @@ async def object_thumbnail(session_id: str, object_id: str, request: Request):
     )
 
 
-@app.get("/api/v1/images/{session_id}/mask/combined")
+@api.get("/images/{session_id}/mask/combined")
 async def combined_mask(session_id: str, request: Request):
     return await proxy_request(request, "GET", f"/api/v1/images/{session_id}/mask/combined")
 
 
-@app.get("/api/v1/images/{session_id}/mask/{object_id}")
+@api.get("/images/{session_id}/mask/{object_id}")
 async def object_mask(session_id: str, object_id: str, request: Request):
     return await proxy_request(request, "GET", f"/api/v1/images/{session_id}/mask/{object_id}")
 
 
-@app.get("/api/v1/images/{session_id}/result")
+@api.get("/images/{session_id}/result")
 async def result(session_id: str, request: Request):
     return await proxy_request(request, "GET", f"/api/v1/images/{session_id}/result")
 
 
-@app.get("/api/v1/images/{session_id}/download")
+@api.get("/images/{session_id}/download")
 async def download(session_id: str, request: Request):
     return await proxy_request(
         request,
@@ -126,7 +128,7 @@ async def download(session_id: str, request: Request):
     )
 
 
-@app.post("/api/v1/detection/{image_id}")
+@api.post("/detection/{image_id}")
 async def detect_objects(image_id: str, request: Request):
     return await proxy_request(
         request,
@@ -136,7 +138,7 @@ async def detect_objects(image_id: str, request: Request):
     )
 
 
-@app.post("/api/v1/segmentation/{image_id}")
+@api.post("/segmentation/{image_id}")
 async def segment_objects(image_id: str, request: Request):
     return await proxy_request(
         request,
@@ -146,7 +148,7 @@ async def segment_objects(image_id: str, request: Request):
     )
 
 
-@app.post("/api/v1/segmentation/{image_id}/prompt")
+@api.post("/segmentation/{image_id}/prompt")
 async def segment_with_prompt(image_id: str, request: Request):
     return await proxy_request(
         request,
@@ -156,7 +158,7 @@ async def segment_with_prompt(image_id: str, request: Request):
     )
 
 
-@app.post("/api/v1/segmentation/{image_id}/merge")
+@api.post("/segmentation/{image_id}/merge")
 async def merge_regions(image_id: str, request: Request):
     return await proxy_request(
         request,
@@ -166,7 +168,7 @@ async def merge_regions(image_id: str, request: Request):
     )
 
 
-@app.post("/api/v1/segmentation/{image_id}/preview")
+@api.post("/segmentation/{image_id}/preview")
 async def preview_regions(image_id: str, request: Request):
     return await proxy_request(
         request,
@@ -176,7 +178,7 @@ async def preview_regions(image_id: str, request: Request):
     )
 
 
-@app.post("/api/v1/background/remove/{image_id}")
+@api.post("/background/remove/{image_id}")
 async def remove_background(image_id: str, request: Request):
     return await proxy_request(
         request,
@@ -186,21 +188,25 @@ async def remove_background(image_id: str, request: Request):
     )
 
 
-@app.get("/api/v1/processing/{processing_id}/logs")
+@api.get("/processing/{processing_id}/logs")
 async def processing_logs(processing_id: str, request: Request):
     return await proxy_request(request, "GET", f"/api/v1/processing/{processing_id}/logs")
 
 
-@app.delete("/api/v1/processing/{processing_id}/logs")
+@api.delete("/processing/{processing_id}/logs")
 async def clear_processing_logs(processing_id: str, request: Request):
     return await proxy_request(request, "DELETE", f"/api/v1/processing/{processing_id}/logs")
 
 
-@app.get("/api/v1/processing/{processing_id}/events")
+@api.get("/processing/{processing_id}/events")
 async def processing_events(processing_id: str, request: Request):
     return await proxy_event_stream(request, f"/api/v1/processing/{processing_id}/events")
 
 
-@app.get("/api/v1/models/status")
+@api.get("/models/status")
 async def model_status(request: Request):
     return await proxy_request(request, "GET", "/api/v1/models/status")
+
+
+app.include_router(api, prefix="/api/v1")
+app.include_router(api)

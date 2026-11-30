@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     
     # Model 3: BRIA RMBG 2.0 Configuration
     BRIA_MODEL_ID: str = "briaai/RMBG-2.0"
+    BRIA_MODEL_REVISION: str = "6a88d6a65119856a743be87ec1e6bee6f08e1f93"
     BRIA_CHECKPOINT_PATH: str = "weights/rmbg-2.0"
     HF_TOKEN: Optional[str] = None
     

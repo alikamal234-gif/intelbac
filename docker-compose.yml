@@ -7,6 +7,7 @@ services:
       DEVICE: cpu
       HALF_PRECISION: "false"
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-dev-only-change-me}
+      BRIA_MODEL_REVISION: ${BRIA_MODEL_REVISION:-6a88d6a65119856a743be87ec1e6bee6f08e1f93}
       HF_TOKEN: ${HF_TOKEN:-}
       SESSION_TTL_MINUTES: "10"
       AUTO_DELETE_ON_DOWNLOAD: "true"

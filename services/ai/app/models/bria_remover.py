@@ -42,11 +42,16 @@ class BRIARemover:
                 token = None
             else:
                 token = str(token).strip()
-            logger.info(f"Loading BRIA RMBG 2.0 model from '{self.model_id}' on device '{self.device}'...")
-            
-            # Load pretrained weights using official trust_remote_code and auth token if provided
+            revision = os.environ.get("BRIA_MODEL_REVISION") or getattr(settings, "BRIA_MODEL_REVISION", "main")
+            logger.info(
+                "Loading BRIA RMBG 2.0 model from '%s' revision '%s' on device '%s'...",
+                self.model_id,
+                revision,
+                self.device,
+            )
             self.model = AutoModelForImageSegmentation.from_pretrained(
                 self.model_id,
+                revision=revision,
                 trust_remote_code=True,
                 token=token,
             )
