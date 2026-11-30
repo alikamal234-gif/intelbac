@@ -1,3 +1,5 @@
+from typing import Any
+
 import httpx
 import pytest
 from fastapi import FastAPI, Request
@@ -10,6 +12,7 @@ from app.core.config import settings
 
 
 seen_headers: dict[str, str | None] = {}
+ready_state: dict[str, Any] = {}
 
 
 def _authorized(request: Request, token: str = "test-token") -> bool:
@@ -24,6 +27,13 @@ def build_upstream() -> FastAPI:
         if not _authorized(request):
             return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
         return {"status": "healthy", "models": {"yolo_loaded": True}}
+
+    @upstream.get("/ready")
+    async def ready(request: Request):
+        if not _authorized(request):
+            return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+        status_code = 200 if ready_state.get("ready") else 503
+        return JSONResponse(status_code=status_code, content=dict(ready_state))
 
     @upstream.post("/api/v1/images/upload")
     async def upload(request: Request):
@@ -83,6 +93,8 @@ def build_upstream() -> FastAPI:
 @pytest.fixture()
 def gateway_client(monkeypatch):
     seen_headers.clear()
+    ready_state.clear()
+    ready_state.update({"status": "ready", "ready": True})
     upstream = build_upstream()
 
     def create_client(timeout):
@@ -183,3 +195,12 @@ def test_internal_auth_is_injected_and_client_headers_are_stripped(gateway_clien
     assert response.status_code == 200
     assert seen_headers["authorization"] == "Bearer test-token"
     assert seen_headers["cookie"] is None
+
+
+def test_gateway_is_not_healthy_when_ai_models_are_loading(gateway_client):
+    ready_state.update({"status": "loading", "ready": False})
+    response = gateway_client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "starting"
+    assert response.json()["ai_ready"]["status"] == "loading"

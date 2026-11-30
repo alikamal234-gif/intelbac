@@ -17,5 +17,8 @@ def test_health_check():
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "healthy"
-    assert "models" in data
+    assert "models" not in data
+    assert "python_version" in data
+    assert "torch_version" in data
+    assert data["cuda_available"] is False
     assert "app_name" in data

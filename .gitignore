@@ -21,6 +21,15 @@ backend/weights/*.pth
 backend/weights/*.onnx
 backend/weights/*.bin
 backend/weights/*.safetensors
+backend/weights/*.ckpt
+backend/weights/rmbg-2.0/
+services/ai/weights/*.pt
+services/ai/weights/*.pth
+services/ai/weights/*.onnx
+services/ai/weights/*.bin
+services/ai/weights/*.safetensors
+services/ai/weights/*.ckpt
+services/ai/weights/rmbg-2.0/
 !backend/weights/.gitkeep
 
 # Ephemeral Temporary Files (Zero permanent storage)

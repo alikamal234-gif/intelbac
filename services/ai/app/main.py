@@ -1,6 +1,10 @@
 import logging
+import os
+import platform
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI
+
+import torch
+from fastapi import Depends, FastAPI, Response
 
 from app.core.auth import require_internal_token
 from app.core.config import settings
@@ -17,19 +21,28 @@ logger = logging.getLogger("smart_background_remover")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Application Lifespan Context Manager."""
-    logger.info(f"Starting {settings.APP_NAME} v{settings.APP_VERSION} (Zero Permanent Storage Mode)")
+    logger.info("Starting %s v%s (Zero Permanent Storage Mode)", settings.APP_NAME, settings.APP_VERSION)
+    logger.info(
+        "Runtime diagnostic: python=%s implementation=%s torch=%s cuda_available=%s device=%s",
+        platform.python_version(),
+        platform.python_implementation(),
+        torch.__version__,
+        torch.cuda.is_available(),
+        settings.DEVICE,
+    )
+    for key, path in settings.checkpoint_paths().items():
+        logger.info("Configured %s checkpoint: %s (exists=%s)", key, path, path.exists())
     settings.ensure_directories()
-    
-    # Initialize all models once on startup
-    try:
+
+    if settings.MODEL_INIT_BACKGROUND:
+        logger.info("Scheduling model initialization in the background.")
+        model_registry.start_background_initialization()
+    else:
+        logger.info("Running synchronous model initialization.")
         model_registry.initialize_models()
-    except Exception as e:
-        logger.warning(f"Notice during startup model initialization: {e}")
-        
+
     yield
-    
-    # Cleanup any residual ephemeral files on server shutdown
+
     logger.info("Purging all remaining ephemeral sessions on shutdown.")
     for sid in list(session_manager._sessions.keys()):
         session_manager.cleanup_session(sid)
@@ -45,7 +58,6 @@ app = FastAPI(
 
 internal_auth = [Depends(require_internal_token)]
 
-# Include API Routers under /api/v1
 app.include_router(upload.router, prefix="/api/v1", dependencies=internal_auth)
 app.include_router(images.router, prefix="/api/v1", dependencies=internal_auth)
 app.include_router(detection.router, prefix="/api/v1", dependencies=internal_auth)
@@ -55,23 +67,31 @@ app.include_router(processing.router, prefix="/api/v1", dependencies=internal_au
 app.include_router(models.router, prefix="/api/v1", dependencies=internal_auth)
 
 
-@app.get("/health", tags=["Health"], dependencies=internal_auth)
+@app.get("/health", tags=["Health"])
 async def health_check():
-    """Health check endpoint providing model readiness and privacy policy status."""
     return {
         "status": "healthy",
         "app_name": settings.APP_NAME,
         "version": settings.APP_VERSION,
+        "python_version": platform.python_version(),
+        "torch_version": torch.__version__,
+        "cuda_available": torch.cuda.is_available(),
         "privacy_policy": "Zero Permanent Storage (Strict in-memory ephemeral sessions)",
-        "models": model_registry.get_status(),
     }
+
+
+@app.get("/ready", tags=["Health"], dependencies=internal_auth)
+async def readiness_check(response: Response):
+    status = model_registry.get_status()
+    response.status_code = 200 if status["ready"] else 503
+    return status
 
 
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(
         "app.main:app",
-        host=settings.BACKEND_HOST,
-        port=settings.BACKEND_PORT,
-        reload=settings.DEBUG,
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", "8000")),
+        reload=False,
     )

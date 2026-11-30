@@ -61,14 +61,33 @@ async def health_check(request: Request):
                 upstream_url("/health"),
                 headers=internal_headers(request),
             )
-        if upstream.status_code == 200:
-            ai_status = upstream.json()
+            if upstream.status_code != 200:
+                return {**base, "ai_status": upstream.status_code}
+            ready = await client.get(
+                upstream_url("/ready"),
+                headers=internal_headers(request),
+            )
+        ai_status = upstream.json()
+        try:
+            ai_ready = ready.json()
+        except ValueError:
+            ai_ready = {"status": "unavailable"}
+        if ready.status_code == 200:
             return {
                 **base,
                 "status": "healthy",
                 "ai": ai_status,
+                "ai_ready": ai_ready,
             }
-        return {**base, "ai_status": upstream.status_code}
+        state = ai_ready.get("status", "unavailable")
+        status = "starting" if state in {"loading", "not_loaded"} else "degraded"
+        return {
+            **base,
+            "status": status,
+            "ai": ai_status,
+            "ai_ready": ai_ready,
+            "ai_ready_status": ready.status_code,
+        }
     except httpx.RequestError as exc:
         logger.warning("AI health check failed: %s", exc)
         return {**base, "ai_error": "unreachable"}

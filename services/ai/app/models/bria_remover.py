@@ -31,44 +31,78 @@ class BRIARemover:
         self._load()
 
     def _load(self) -> None:
-        """Loads BRIA RMBG 2.0 model from Hugging Face Hub or local path."""
+        token = None
         try:
             import os
+            from huggingface_hub import HfApi
             from transformers import AutoModelForImageSegmentation
             from app.core.config import settings
-            
+
             token = os.environ.get("HF_TOKEN") or getattr(settings, "HF_TOKEN", None)
             if not token or not str(token).strip():
                 token = None
             else:
                 token = str(token).strip()
             revision = os.environ.get("BRIA_MODEL_REVISION") or getattr(settings, "BRIA_MODEL_REVISION", "main")
-            logger.info(
-                "Loading BRIA RMBG 2.0 model from '%s' revision '%s' on device '%s'...",
-                self.model_id,
-                revision,
-                self.device,
+            local_checkpoint = Path(self.checkpoint_path) if self.checkpoint_path else None
+            use_local = bool(
+                local_checkpoint
+                and (local_checkpoint.is_file() or local_checkpoint.is_dir())
             )
-            self.model = AutoModelForImageSegmentation.from_pretrained(
-                self.model_id,
-                revision=revision,
-                trust_remote_code=True,
-                token=token,
-            )
+
+            if use_local:
+                logger.info(
+                    "Loading BRIA RMBG 2.0 from local checkpoint '%s' on device '%s'...",
+                    local_checkpoint,
+                    self.device,
+                )
+                self.model = AutoModelForImageSegmentation.from_pretrained(
+                    str(local_checkpoint),
+                    trust_remote_code=True,
+                    local_files_only=True,
+                )
+            else:
+                if not token:
+                    raise RuntimeError(
+                        "HF_TOKEN is required to load the gated BRIA RMBG 2.0 model. "
+                        "Set it only in the AI service environment."
+                    )
+                model_info = HfApi(token=token).model_info(self.model_id, revision=revision)
+                logger.info(
+                    "Hugging Face token accepted for '%s' revision '%s' (gated=%s).",
+                    self.model_id,
+                    revision,
+                    getattr(model_info, "gated", "unknown"),
+                )
+                logger.info(
+                    "Loading BRIA RMBG 2.0 model from '%s' revision '%s' on device '%s'...",
+                    self.model_id,
+                    revision,
+                    self.device,
+                )
+                self.model = AutoModelForImageSegmentation.from_pretrained(
+                    self.model_id,
+                    revision=revision,
+                    trust_remote_code=True,
+                    token=token,
+                )
             self.model.to(self.device)
             self.model.eval()
             logger.info("BRIA RMBG 2.0 model loaded and ready.")
         except Exception as e:
-            err_msg = str(e)
-            if "gated repo" in err_msg.lower() or "401" in err_msg:
+            detail = str(e)
+            if token:
+                detail = detail.replace(token, "[REDACTED]")
+            lowered = detail.lower()
+            if "gated" in lowered or "401" in detail or "403" in detail:
                 logger.warning(
-                    "BRIA RMBG 2.0 is a gated model. To enable BRIA alpha refinement, "
-                    "accept the model terms at https://huggingface.co/briaai/RMBG-2.0 "
-                    "and provide your token in .env as HF_TOKEN. "
-                    "The pipeline continues using high-precision SAM 2 Large segmentation."
+                    "BRIA RMBG 2.0 access was rejected. Accept the model terms at "
+                    "https://huggingface.co/briaai/RMBG-2.0 and provide a valid HF_TOKEN "
+                    "in the AI service environment only. Detail: %s",
+                    detail,
                 )
             else:
-                logger.error(f"Error initializing BRIA RMBG 2.0: {e}")
+                logger.error("Error initializing BRIA RMBG 2.0 (%s): %s", type(e).__name__, detail)
             self.model = None
 
     def is_ready(self) -> bool:

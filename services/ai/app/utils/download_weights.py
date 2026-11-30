@@ -1,70 +1,120 @@
+import argparse
+import hashlib
+import logging
 import os
 import sys
-import logging
-from pathlib import Path
 import urllib.request
+from pathlib import Path
+from typing import Optional
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - [%(levelname)s] - %(message)s")
-logger = logging.getLogger("weight_downloader")
+logger = logging.getLogger("weight_provisioner")
 
-WEIGHTS_DIR = Path(__file__).resolve().parent.parent.parent / "weights"
-
-# Official Pretrained Checkpoint URLs
 CHECKPOINTS = {
-    # 1. SAM 2 Large official checkpoint
-    "sam2_hiera_large.pt": "https://dl.fbaipublicfiles.com/segment_anything_2/072824/sam2_hiera_large.pt",
-    # 2. YOLO segmentation official checkpoint (Ultralytics also auto-downloads if missing)
     "yolov8x-seg.pt": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8x-seg.pt",
+    "sam2_hiera_large.pt": "https://dl.fbaipublicfiles.com/segment_anything_2/072824/sam2_hiera_large.pt",
 }
 
 
-def download_with_progress(url: str, output_path: Path):
-    """Downloads a file showing progress."""
-    logger.info(f"Downloading {output_path.name} from {url}...")
-    
-    def report_progress(block_num, block_size, total_size):
-        downloaded = block_num * block_size
-        if total_size > 0:
-            percent = downloaded / total_size * 100
-            sys.stdout.write(f"\rProgress: {percent:.1f}% ({downloaded / (1024*1024):.1f}MB / {total_size / (1024*1024):.1f}MB)")
-            sys.stdout.flush()
-
-    try:
-        urllib.request.urlretrieve(url, output_path, reporthook=report_progress)
-        print()
-        logger.info(f"Successfully downloaded {output_path.name} ({output_path.stat().st_size / (1024*1024):.1f} MB)")
-    except Exception as e:
-        logger.error(f"Failed to download {output_path.name}: {e}")
-        if output_path.exists():
-            output_path.unlink()
-        raise
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
-def setup_all_weights(download_sam2: bool = False):
-    """Prepares and verifies checkpoints in the weights directory."""
-    WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
-    logger.info(f"Weights destination directory: {WEIGHTS_DIR}")
+def verify_existing(path: Path, expected: Optional[str], require_sha256: bool) -> bool:
+    if not path.is_file():
+        logger.error("Missing checkpoint: %s", path)
+        return False
+    size = path.stat().st_size
+    if size == 0:
+        logger.error("Empty checkpoint: %s", path)
+        return False
+    actual = sha256_file(path)
+    logger.info("Verified %s (%d bytes, sha256=%s)", path, size, actual)
+    if expected and actual.lower() != expected.lower():
+        logger.error("SHA-256 mismatch for %s: expected %s, got %s", path, expected, actual)
+        return False
+    if require_sha256 and not expected:
+        logger.error("Refusing unverified checkpoint %s; set the SHA-256 environment variable", path)
+        return False
+    return True
 
-    # Check YOLO
-    yolo_dest = WEIGHTS_DIR / "yolov8x-seg.pt"
-    if yolo_dest.exists():
-        logger.info(f"YOLO weights verified: {yolo_dest.name} ({yolo_dest.stat().st_size / (1024*1024):.1f} MB)")
-    else:
-        logger.info("YOLO weights will be auto-cached by Ultralytics or downloaded.")
 
-    # Check SAM 2 Large
-    sam2_dest = WEIGHTS_DIR / "sam2_hiera_large.pt"
-    if sam2_dest.exists():
-        logger.info(f"SAM 2 Large checkpoint verified: {sam2_dest.name} ({sam2_dest.stat().st_size / (1024*1024):.1f} MB)")
-    else:
-        if download_sam2:
-            download_with_progress(CHECKPOINTS["sam2_hiera_large.pt"], sam2_dest)
-        else:
-            logger.info("SAM 2 Large checkpoint not present. To download automatically, run with --download-sam2")
+def download(url: str, destination: Path, token: Optional[str]) -> None:
+    headers = {"User-Agent": "intellbac-weight-provisioner"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers)
+    temp = destination.with_suffix(destination.suffix + ".part")
+    logger.info("Downloading checkpoint to %s", temp)
+    with urllib.request.urlopen(request, timeout=60) as response, temp.open("wb") as output:
+        while True:
+            chunk = response.read(1024 * 1024)
+            if not chunk:
+                break
+            output.write(chunk)
+    temp.replace(destination)
+    logger.info("Downloaded %s", destination)
 
-    logger.info("BRIA RMBG 2.0 is managed and cached directly via Hugging Face Hub (briaai/RMBG-2.0).")
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--weights-dir", default=os.environ.get("WEIGHTS_DIR", "weights"))
+    parser.add_argument("--download-yolo", action="store_true")
+    parser.add_argument("--download-sam2", action="store_true")
+    parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--require-sha256", action="store_true")
+    args = parser.parse_args()
+
+    weights_dir = Path(args.weights_dir)
+    weights_dir.mkdir(parents=True, exist_ok=True)
+
+    specs = [
+        (
+            "yolov8x-seg.pt",
+            os.environ.get("YOLO_WEIGHTS_URL", CHECKPOINTS["yolov8x-seg.pt"]),
+            os.environ.get("YOLO_WEIGHTS_SHA256"),
+            os.environ.get("YOLO_WEIGHTS_TOKEN"),
+            args.download_yolo,
+        ),
+        (
+            "sam2_hiera_large.pt",
+            os.environ.get("SAM2_CHECKPOINT_URL", CHECKPOINTS["sam2_hiera_large.pt"]),
+            os.environ.get("SAM2_CHECKPOINT_SHA256"),
+            os.environ.get("SAM2_CHECKPOINT_TOKEN"),
+            args.download_sam2,
+        ),
+    ]
+
+    ok = True
+    for name, url, expected, token, should_download in specs:
+        destination = weights_dir / name
+        if destination.exists():
+            ok = verify_existing(destination, expected, args.require_sha256) and ok
+            continue
+        if args.verify_only:
+            logger.error("Missing checkpoint: %s", destination)
+            ok = False
+            continue
+        if not should_download:
+            logger.error(
+                "Checkpoint %s is absent. Re-run with --download-%s to fetch it from %s.",
+                destination,
+                "yolo" if name.startswith("yolo") else "sam2",
+                url.split("?", 1)[0],
+            )
+            ok = False
+            continue
+        download(url, destination, token)
+        ok = verify_existing(destination, expected, args.require_sha256) and ok
+        if not ok:
+            destination.unlink(missing_ok=True)
+
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
-    download_flag = "--download-sam2" in sys.argv
-    setup_all_weights(download_sam2=download_flag)
+    sys.exit(main())

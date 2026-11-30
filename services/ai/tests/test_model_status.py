@@ -10,7 +10,10 @@ class StubRegistry:
 
     def get_status(self):
         return {
+            "status": "ready",
             "device": "cpu",
+            "required_models": ["yolo", "sam2"],
+            "ready": True,
             "yolo_loaded": True,
             "sam2_loaded": True,
             "bria_loaded": False,
@@ -22,7 +25,7 @@ class StubRegistry:
         return {
             "yolo": {"status": "ready"},
             "sam2": {"status": "ready"},
-            "bria": {"status": "error", "detail": "HF token missing"},
+            "bria": {"status": "failed", "detail": "HF token missing"},
         }
 
 
@@ -35,10 +38,12 @@ def test_model_status_reports_actual_readiness(monkeypatch):
     monkeypatch.setattr(models_route, "model_registry", StubRegistry())
     status = asyncio.run(models_route.get_model_status())
 
+    assert status["status"] == "ready"
+    assert status["ready"] is True
     assert status["device"] == "cpu"
     assert status["is_initialized"] is True
     assert status["yolo_loaded"] is True
     assert status["sam2_loaded"] is True
     assert status["bria_loaded"] is False
-    assert status["models"]["bria"]["status"] == "error"
+    assert status["models"]["bria"]["status"] == "failed"
     assert status["models"]["bria"]["detail"] == "HF token missing"

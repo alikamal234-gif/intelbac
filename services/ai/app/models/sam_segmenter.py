@@ -6,6 +6,24 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 
+def validate_sam2_config(config_name: str) -> Path:
+    import sam2
+
+    package_root = Path(sam2.__file__).resolve().parent
+    candidates = [
+        Path(config_name),
+        package_root / config_name,
+        package_root.parent / config_name,
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(
+        f"SAM 2 config '{config_name}' was not found. Check SAM2_MODEL_CONFIG; "
+        f"searched: {', '.join(str(path) for path in candidates)}"
+    )
+
+
 class SAM2Segmenter:
     """
     SAM 2 Large Object Segmentation Predictor Wrapper.
@@ -37,15 +55,14 @@ class SAM2Segmenter:
             from sam2.sam2_image_predictor import SAM2ImagePredictor
 
             checkpoint = None
-            if self.checkpoint_path and Path(self.checkpoint_path).exists():
+            if self.checkpoint_path and Path(self.checkpoint_path).is_file():
                 checkpoint = str(Path(self.checkpoint_path).resolve())
-                logger.info(f"Loading SAM 2 Large checkpoint from local path: {checkpoint}")
+                logger.info("Loading SAM 2 Large checkpoint from local path: %s", checkpoint)
             else:
-                logger.warning(
-                    f"SAM 2 Large local checkpoint not found at '{self.checkpoint_path}'. "
-                    "Predictor will be initialized once weights are downloaded."
+                raise FileNotFoundError(
+                    f"SAM 2 Large checkpoint not found at '{self.checkpoint_path}'. "
+                    "Provide a readable checkpoint through WEIGHTS_DIR/SAM2_CHECKPOINT_PATH."
                 )
-                return
 
             self.model = build_sam2(self.config_file, checkpoint, device=self.device)
             self.predictor = SAM2ImagePredictor(self.model)

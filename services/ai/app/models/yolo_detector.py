@@ -1,4 +1,5 @@
 import logging
+import os
 from typing import Optional, Any
 from pathlib import Path
 import numpy as np
@@ -36,8 +37,12 @@ class YOLO26Detector:
             from ultralytics import YOLO
 
             weights_file = Path(self.weights_path)
-            if not weights_file.exists():
+            if not weights_file.is_file():
                 raise FileNotFoundError(f"YOLO weights not found at {weights_file}")
+            if not os.access(weights_file, os.R_OK):
+                raise PermissionError(f"YOLO weights are not readable at {weights_file}")
+            if weights_file.stat().st_size == 0:
+                raise ValueError(f"YOLO weights are empty at {weights_file}")
             model_target = str(weights_file)
 
             logger.info(f"Loading YOLO26x-Seg model from '{model_target}' on device '{self.device}'...")
