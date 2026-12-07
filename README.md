@@ -110,6 +110,8 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 - **Health Check:** [http://localhost:8000/health](http://localhost:8000/health)
 - **Interactive Swagger Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
 
+> `0.0.0.0` is a server bind address, not a browser address. Opening `http://0.0.0.0:8000/` gives `ERR_ADDRESS_INVALID`; always use `http://localhost:8000/` or `http://127.0.0.1:8000/` instead.
+
 ### Step 3: Frontend Setup (Next.js)
 In a separate terminal window:
 ```bash
@@ -121,7 +123,14 @@ npm install
 # Run Next.js in development mode
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open [http://localhost:3001](http://localhost:3001) in your browser. The frontend calls the backend at `http://localhost:8000/api/v1` (override with `NEXT_PUBLIC_API_URL` before building).
+
+### Accessing from another device (phone on the same LAN)
+- Open the frontend at `http://<PC-LAN-IP>:3001` (e.g. `http://172.16.9.205:3001`). The API URL automatically reuses that LAN IP with port `8000`, because `localhost` on the phone points to the phone itself.
+- Keep the backend bound to `--host 0.0.0.0` and allow inbound TCP `8000` (and `3001`) in Windows Firewall:
+  ```powershell
+  New-NetFirewallRule -DisplayName "RemoveBG LAN" -Direction Inbound -Protocol TCP -LocalPort 8000,3001 -Action Allow
+  ```
 
 > Do not run `npm run build` while `npm run dev` is running: both use the same `.next` directory and mixing dev/production webpack chunks causes `__webpack_modules__[moduleId] is not a function`. Use `npx tsc --noEmit` for checks during development; if the error appears, stop the dev server, delete `frontend/.next`, then run `npm run dev` again.
 
@@ -149,7 +158,7 @@ For NVIDIA GPUs (requires NVIDIA Container Toolkit):
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
 ```
 
-- Frontend: http://localhost:3000
+- Frontend: http://localhost:3001
 - Backend health: http://localhost:8000/health
 
 ---

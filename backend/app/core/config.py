@@ -5,6 +5,15 @@ from pathlib import Path
 import tempfile
 import torch
 
+_BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+_ROOT_ENV_FILE = Path(__file__).resolve().parents[2].parent / ".env"
+if _BACKEND_ENV_FILE.is_file():
+    _ENV_FILE = str(_BACKEND_ENV_FILE)
+elif _ROOT_ENV_FILE.is_file():
+    _ENV_FILE = str(_ROOT_ENV_FILE)
+else:
+    _ENV_FILE = ".env"
+
 
 class Settings(BaseSettings):
     """Application Settings and Environment Configuration (Ephemeral & Privacy First)."""
@@ -19,8 +28,11 @@ class Settings(BaseSettings):
     # Networking
     BACKEND_HOST: str = "0.0.0.0"
     BACKEND_PORT: int = 8000
-    FRONTEND_PORT: int = 3000
-    ALLOWED_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
+    FRONTEND_PORT: int = 3001
+    ALLOWED_ORIGINS: str = (
+        "http://localhost:3000,http://127.0.0.1:3000,"
+        "http://localhost:3001,http://127.0.0.1:3001"
+    )
     
     # Base paths
     BASE_DIR: Path = Path(__file__).resolve().parent.parent.parent
@@ -59,6 +71,17 @@ class Settings(BaseSettings):
     @property
     def cors_origins(self) -> list[str]:
         return [origin.strip() for origin in self.ALLOWED_ORIGINS.split(",") if origin.strip()]
+
+    @property
+    def cors_origin_regex(self) -> str:
+        """Allow localhost and private LAN addresses on any port for local use."""
+        return (
+            r"^https?://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|"
+            r"10(?:\.\d{1,3}){3}|"
+            r"192\.168(?:\.\d{1,3}){2}|"
+            r"172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})"
+            r"(?::\d+)?$"
+        )
         
     @property
     def allowed_extensions(self) -> list[str]:
@@ -70,7 +93,7 @@ class Settings(BaseSettings):
         self.WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=_ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore",
     )

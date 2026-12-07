@@ -12,7 +12,34 @@ import {
   ManualBox,
 } from "@/types";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+// The browser must always call the same-origin proxy exposed by the frontend:
+// - development: the `rewrites` block in next.config.ts forwards to FastAPI
+// - production: the `rewrites` block in vercel.json forwards to FastAPI
+// This keeps every request same-origin, so the backend never has to send CORS
+// headers and no direct backend URL is ever used from the browser.
+const DEFAULT_API_BASE_URL = "/api/v1";
+const SERVER_API_BASE_URL = "http://localhost:8000/api/v1";
+
+function normalizeBaseUrl(value: string): string {
+  return value.replace(/\/+$/, "");
+}
+
+function resolveApiBaseUrl(): string {
+  const configured = (process.env.NEXT_PUBLIC_API_URL || "").trim();
+
+  if (typeof window === "undefined") {
+    return normalizeBaseUrl(configured || SERVER_API_BASE_URL);
+  }
+
+  // Allow an explicit relative override (e.g. "/backend/api/v1"); ignore any
+  // absolute URL so the browser can never bypass the proxy and hit CORS.
+  if (configured.startsWith("/")) return normalizeBaseUrl(configured);
+
+  return DEFAULT_API_BASE_URL;
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
+const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 const REQUEST_TIMEOUT_MS = 120_000;
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -181,6 +208,12 @@ export class ApiService {
     } catch {
       // Fire and forget: session cleanup is best-effort on navigation.
     }
+  }
+
+  static getThumbnailUrl(thumbnailPath: string): string {
+    if (/^https?:\/\//i.test(thumbnailPath)) return thumbnailPath;
+    const path = thumbnailPath.startsWith("/") ? thumbnailPath : `/${thumbnailPath}`;
+    return `${API_ORIGIN}${path}`;
   }
 
   static getOriginalImageUrl(imageId: string): string {

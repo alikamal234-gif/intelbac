@@ -1,7 +1,20 @@
 import type { NextConfig } from "next";
 
+const BACKEND_PROXY_TARGET = (
+  process.env.BACKEND_PROXY_TARGET || "http://localhost:8000"
+).replace(/\/$/, "");
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  async rewrites() {
+    if (process.env.VERCEL) return [];
+    return [
+      {
+        source: "/api/v1/:path*",
+        destination: `${BACKEND_PROXY_TARGET}/api/v1/:path*`,
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {
