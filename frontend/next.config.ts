@@ -5,6 +5,7 @@ const BACKEND_PROXY_TARGET = (
 ).replace(/\/$/, "");
 
 const nextConfig: NextConfig = {
+  outputFileTracingRoot: process.cwd(),
   reactStrictMode: true,
   async rewrites() {
     if (process.env.VERCEL) return [];

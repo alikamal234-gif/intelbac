@@ -21,7 +21,8 @@ const DEFAULT_API_BASE_URL = "/api/v1";
 const SERVER_API_BASE_URL = "http://localhost:8000/api/v1";
 
 function normalizeBaseUrl(value: string): string {
-  return value.replace(/\/+$/, "");
+  const base = value.replace(/\/+$/, "");
+  return base.endsWith("/api/v1") ? base : `${base}/api/v1`;
 }
 
 function resolveApiBaseUrl(): string {
@@ -40,14 +41,25 @@ function resolveApiBaseUrl(): string {
 
 export const API_BASE_URL = resolveApiBaseUrl();
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
-const REQUEST_TIMEOUT_MS = 120_000;
+const REQUEST_TIMEOUT_MS = Number(process.env.NEXT_PUBLIC_REQUEST_TIMEOUT_MS) || 120_000;
+
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  // Backend resource URLs (thumbnails, previews, downloads) already include
+  // the /api/v1 prefix, so only prepend the origin to keep them same-origin.
+  if (normalizedPath === "/api/v1" || normalizedPath.startsWith("/api/v1/")) {
+    return `${API_ORIGIN}${normalizedPath}`;
+  }
+  return `${API_BASE_URL}${normalizedPath}`;
+}
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await fetch(resolveApiUrl(path), {
       ...init,
       signal: controller.signal,
     });
@@ -78,7 +90,7 @@ async function requestBlob(path: string, init: RequestInit = {}): Promise<Blob> 
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await fetch(resolveApiUrl(path), {
       ...init,
       signal: controller.signal,
     });
@@ -181,7 +193,7 @@ export class ApiService {
     onEvent: (event: ProcessingEvent) => void,
     onError?: (message: string) => void
   ): EventSource {
-    const source = new EventSource(`${API_BASE_URL}/processing/${processingId}/events`);
+    const source = new EventSource(resolveApiUrl(`/processing/${processingId}/events`));
 
     source.addEventListener("log", (message: MessageEvent) => {
       try {
@@ -210,21 +222,15 @@ export class ApiService {
     }
   }
 
-  static getThumbnailUrl(thumbnailPath: string): string {
-    if (/^https?:\/\//i.test(thumbnailPath)) return thumbnailPath;
-    const path = thumbnailPath.startsWith("/") ? thumbnailPath : `/${thumbnailPath}`;
-    return `${API_ORIGIN}${path}`;
-  }
-
   static getOriginalImageUrl(imageId: string): string {
-    return `${API_BASE_URL}/images/${imageId}/preview`;
+    return resolveApiUrl(`/images/${imageId}/preview`);
   }
 
   static getResultImageUrl(imageId: string): string {
-    return `${API_BASE_URL}/images/${imageId}/result`;
+    return resolveApiUrl(`/images/${imageId}/result`);
   }
 
   static getDownloadUrl(imageId: string): string {
-    return `${API_BASE_URL}/images/${imageId}/download`;
+    return resolveApiUrl(`/images/${imageId}/download`);
   }
 }

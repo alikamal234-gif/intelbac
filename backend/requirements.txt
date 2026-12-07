@@ -6,8 +6,8 @@ pydantic-settings>=2.6.0
 python-multipart>=0.0.12
 
 # Core Computer Vision & PyTorch
-torch>=2.2.0
-torchvision>=0.17.0
+torch==2.15.0
+torchvision==0.29.2
 numpy>=1.26.0,<2.0.0
 opencv-python-headless>=4.10.0.84
 pillow>=10.4.0
