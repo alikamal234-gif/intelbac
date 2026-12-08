@@ -2,12 +2,14 @@ import time
 import io
 import logging
 from typing import Optional
+
 from PIL import Image
 
 from app.core.model_loader import model_registry
 from app.core.session_manager import session_manager
 from app.core.processing_logger import ProcessingLogger, ProcessingStatus, StageTimer
 from app.schemas.detection import DetectionResponse, DetectedObject, BoundingBox
+from app.services.image_processing import image_processor
 from app.services.region_fallback_service import region_fallback_service
 
 logger = logging.getLogger(__name__)
@@ -63,6 +65,7 @@ class DetectionService:
 
             objects: list[DetectedObject] = []
             session.thumbnails.clear()
+            session.automatic_regions.clear()
             orig_img = session.original_image
             orig_w, orig_h = orig_img.size if orig_img else (100, 100)
 
@@ -88,6 +91,13 @@ class DetectionService:
                         thumbnail_url = f"/api/v1/images/{session_id}/thumbnail/{obj_id}"
                     except Exception as exc:
                         logger.warning("Could not generate thumbnail for %s: %s", obj_id, exc)
+
+                if orig_img:
+                    precomputed_mask = image_processor.polygon_mask(
+                        detection.get("mask_polygon"), orig_w, orig_h
+                    )
+                    if precomputed_mask is not None:
+                        session.automatic_regions[obj_id] = precomputed_mask
 
                 objects.append(
                     DetectedObject(
@@ -136,6 +146,5 @@ class DetectionService:
             fallback_used=fallback_used,
             manual_prompts_required=manual_prompts_required,
         )
-
 
 detection_service = DetectionService()

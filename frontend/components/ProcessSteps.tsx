@@ -1,24 +1,28 @@
-import { ScanSearch, MousePointer2, Layers } from "lucide-react";
+import { ImageDown, MousePointer2, Upload } from "lucide-react";
 
 const STEPS = [
-  { title: "Detect Objects", icon: ScanSearch },
-  { title: "Select Objects", icon: MousePointer2 },
-  { title: "Remove Background", icon: Layers },
+  { title: "Upload your image", description: "Drop a photo or pick one from your device.", icon: Upload },
+  { title: "Choose what stays", description: "Select the objects you want in the final image.", icon: MousePointer2 },
+  { title: "Download the PNG", description: "Save your cutout with a transparent background.", icon: ImageDown },
 ];
 
 export function ProcessSteps() {
   return (
-    <div id="how-it-works" className="relative mx-auto mt-8 grid max-w-[760px] grid-cols-1 gap-y-7 scroll-mt-24 sm:grid-cols-3 sm:gap-y-0 lg:mt-6">
-      <div className="pointer-events-none absolute left-[16.666%] right-[16.666%] top-6 hidden h-px bg-[#10B981]/25 sm:block" />
-
-      {STEPS.map(({ title, icon: Icon }) => (
-        <div key={title} className="relative z-10 flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#10B981] shadow-sm">
-            <Icon className="h-6 w-6" strokeWidth={1.8} />
-          </div>
-          <h3 className="mt-2.5 text-xs font-semibold text-[#111827] sm:text-sm">{title}</h3>
-        </div>
-      ))}
-    </div>
+    <section className="mx-auto w-full max-w-[1240px] px-4 py-8 sm:px-6 lg:px-8 lg:py-9" aria-labelledby="home-steps">
+      <h2 id="home-steps" className="text-lg font-bold tracking-tight text-[#122820]">How it works</h2>
+      <ol className="mt-4 grid gap-5 sm:grid-cols-3 sm:gap-6">
+        {STEPS.map(({ title, description, icon: Icon }) => (
+          <li key={title} className="flex items-start gap-3 sm:border-t sm:border-[#e1ebe4] sm:pt-4">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[0.65rem] bg-[#edf6ef] text-[#146347]">
+              <Icon aria-hidden="true" className="h-[17px] w-[17px]" strokeWidth={1.9} />
+            </span>
+            <div>
+              <h3 className="text-sm font-semibold text-[#122820]">{title}</h3>
+              <p className="mt-0.5 text-sm leading-5 text-[#4b6359]">{description}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

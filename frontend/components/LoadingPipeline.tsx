@@ -1,85 +1,78 @@
-import { Check, Loader2 } from "lucide-react";
-import { WorkflowStep } from "@/types";
+import { Check, CloudUpload, Eraser, ImageDown, MousePointer2, ScanSearch } from "lucide-react";
+import type { WorkflowStep } from "@/types";
 
 interface LoadingPipelineProps {
   step: WorkflowStep;
   className?: string;
 }
 
-const STAGES = ["Analyse", "Detections", "Selection", "Remove Background", "Export"];
+const stages = [
+  { label: "Upload", Icon: CloudUpload },
+  { label: "Detect", Icon: ScanSearch },
+  { label: "Select", Icon: MousePointer2 },
+  { label: "Remove", Icon: Eraser },
+  { label: "Export", Icon: ImageDown },
+];
 
-function getActiveIndex(step: WorkflowStep): number {
-  switch (step) {
-    case "uploading":
-      return 0;
-    case "detecting":
-      return 1;
-    case "selecting":
-      return 2;
-    case "segmenting":
-    case "removing_background":
-      return 3;
-    case "completed":
-      return STAGES.length;
-    default:
-      return -1;
-  }
-}
+const steps: Partial<Record<WorkflowStep, { index: number; status?: string }>> = {
+  uploading: { index: 0, status: "Uploading your image" },
+  detecting: { index: 1, status: "Looking for objects" },
+  selecting: { index: 2 },
+  segmenting: { index: 3, status: "Isolating your selection" },
+  removing_background: { index: 3, status: "Creating your transparent PNG" },
+  completed: { index: 4 },
+};
 
 export function LoadingPipeline({ step, className = "" }: LoadingPipelineProps) {
-  const activeIndex = getActiveIndex(step);
+  const current = steps[step];
+  if (!current) return null;
 
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={`mx-auto flex max-w-[820px] flex-wrap items-center justify-center gap-x-2 gap-y-2 rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 shadow-sm sm:gap-x-3 ${className}`}
-    >
-      {STAGES.map((stage, index) => {
-        const isDone = step === "completed" || index < activeIndex;
-        const isActive = index === activeIndex && step !== "completed";
-        const state = isDone ? "done" : isActive ? "active" : "pending";
+    <div className={`mx-auto w-full max-w-[820px] overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-sm ${className}`}>
+      <ol aria-label="Editing steps" className="grid grid-cols-5 gap-0.5 p-1.5 sm:gap-1 sm:p-2">
+        {stages.map(({ label, Icon }, index) => {
+          const isActive = index === current.index;
+          const isDone = index < current.index;
 
-        return (
-          <div key={stage} className="flex items-center gap-2">
-            <div
-              className={`flex h-6 w-6 items-center justify-center rounded-full border text-[11px] font-semibold ${
-                state === "done"
-                  ? "border-[#10B981] bg-[#ECFDF5] text-[#059669]"
-                  : state === "active"
-                  ? "border-[#10B981] bg-[#10B981] text-white"
-                  : "border-[#E5E7EB] bg-white text-[#6B7280]"
+          return (
+            <li
+              key={label}
+              aria-current={isActive ? "step" : undefined}
+              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold transition-colors sm:flex-row sm:gap-2 sm:text-xs ${
+                isActive ? "bg-emerald-50 text-emerald-900" : isDone ? "text-emerald-800" : "text-slate-500"
               }`}
             >
-              {state === "done" ? (
-                <Check className="h-3.5 w-3.5" strokeWidth={3} />
-              ) : state === "active" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                index + 1
-              )}
-            </div>
-
-            <span
-              className={`whitespace-nowrap text-[11px] font-medium sm:text-xs ${
-                state === "done"
-                  ? "text-[#059669]"
-                  : state === "active"
-                  ? "text-[#111827]"
-                  : "text-[#6B7280]"
-              }`}
-            >
-              {stage}
-            </span>
-
-            {index < STAGES.length - 1 && (
-              <span className="ml-1 text-sm text-[#D1FAE5] sm:ml-2" aria-hidden="true">
-                →
+              <span
+                className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-colors ${
+                  isActive ? "bg-emerald-700 text-white shadow-sm" : isDone ? "bg-emerald-50 text-emerald-700" : "bg-slate-50 text-slate-500"
+                }`}
+              >
+                {isDone ? (
+                  <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.5} />
+                ) : (
+                  <Icon aria-hidden="true" className="h-4 w-4" />
+                )}
               </span>
-            )}
+              {label}
+            </li>
+          );
+        })}
+      </ol>
+
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {current.status && (
+          <div className="flex items-center gap-2 border-t border-emerald-100/80 bg-emerald-50/40 px-4 py-2.5 text-xs font-medium text-emerald-950">
+            <span aria-hidden="true" className="editor-status-light h-2 w-2 shrink-0 rounded-full bg-emerald-600" />
+            {current.status}
           </div>
-        );
-      })}
+        )}
+        {step === "completed" && <span className="sr-only">Transparent PNG ready</span>}
+      </div>
+      {current.status && (
+        <div aria-hidden="true" className="h-1 overflow-hidden bg-emerald-100">
+          <div className="editor-progress h-full w-2/5 bg-gradient-to-r from-emerald-300 via-emerald-600 to-emerald-300" />
+        </div>
+      )}
     </div>
   );
 }

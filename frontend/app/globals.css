@@ -25,3 +25,55 @@ body {
   background-size: 20px 20px;
   background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
 }
+
+.editor-outline {
+  transition: fill 180ms ease, fill-opacity 180ms ease, stroke 180ms ease, stroke-width 180ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .editor-progress {
+    animation: editor-progress 1.8s ease-in-out infinite;
+  }
+
+  .editor-status-light {
+    animation: editor-status-light 1.8s ease-out infinite;
+  }
+
+  .editor-scan::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent 65%, rgb(52 211 153 / 0.25) 99%, #a7f3d0);
+    animation: editor-scan 3s ease-in-out infinite;
+  }
+
+  .editor-enter {
+    animation: editor-enter 300ms ease-out both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-outline {
+    transition: none;
+  }
+}
+
+@keyframes editor-progress {
+  from { transform: translateX(-105%); }
+  to { transform: translateX(255%); }
+}
+
+@keyframes editor-status-light {
+  from { box-shadow: 0 0 0 0 rgb(16 185 129 / 0.35); }
+  70%, to { box-shadow: 0 0 0 5px rgb(16 185 129 / 0); }
+}
+
+@keyframes editor-scan {
+  from { transform: translateY(-100%); }
+  75%, to { transform: translateY(100%); }
+}
+
+@keyframes editor-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}

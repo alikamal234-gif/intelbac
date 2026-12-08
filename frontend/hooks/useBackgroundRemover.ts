@@ -39,7 +39,7 @@ export function useBackgroundRemover() {
   const [detectedObjects, setDetectedObjects] = useState<DetectedObject[]>([]);
   const [selectedObjectIds, setSelectedObjectIds] = useState<Set<string>>(new Set());
   const [hoveredObjectId, setHoveredObjectId] = useState<string | null>(null);
-  const [useBriaRefinement, setUseBriaRefinement] = useState<boolean>(true);
+  const [useBriaRefinement, setUseBriaRefinement] = useState(false);
   const [featherRadius, setFeatherRadius] = useState<number>(0);
   const [removalResult, setRemovalResult] = useState<BackgroundRemovalResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

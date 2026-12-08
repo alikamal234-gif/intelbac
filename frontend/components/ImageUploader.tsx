@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import { ImagePlus, Upload, Loader2, AlertCircle } from "lucide-react";
 
 interface ImageUploaderProps {
@@ -12,12 +12,14 @@ export function ImageUploader({ onUpload, isLoading }: ImageUploaderProps) {
   const [isDragOver, setIsDragOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const formatsId = useId();
 
   const openPicker = () => {
     if (!isLoading) fileInputRef.current?.click();
   };
 
   const validateAndHandle = (file: File) => {
+    if (isLoading) return;
     setError(null);
     const validTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
     if (!validTypes.includes(file.type)) {
@@ -41,6 +43,7 @@ export function ImageUploader({ onUpload, isLoading }: ImageUploaderProps) {
   return (
     <div className="w-full">
       <div
+        aria-busy={isLoading}
         onClick={openPicker}
         onDragOver={(event) => {
           event.preventDefault();
@@ -50,11 +53,11 @@ export function ImageUploader({ onUpload, isLoading }: ImageUploaderProps) {
           if (!event.currentTarget.contains(event.relatedTarget as Node)) setIsDragOver(false);
         }}
         onDrop={handleDrop}
-        className={`relative flex min-h-[230px] w-full cursor-pointer flex-col items-center justify-center rounded-[20px] border-2 border-dashed px-5 py-7 text-center transition-colors ${
+        className={`flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-3 rounded-[1.15rem] border border-dashed p-3 shadow-[0_8px_24px_-17px_rgba(20,65,49,0.45)] transition-colors sm:p-4 ${
           isDragOver
-            ? "border-[#059669] bg-[#ECFDF5]"
-            : "border-[#10B981] bg-[#FAFAFA] hover:border-[#059669] hover:bg-[#ECFDF5]/40"
-        } ${isLoading ? "pointer-events-none opacity-70" : ""}`}
+            ? "border-[#147354] bg-[#e6f5ec]"
+            : "border-[#abc8b8] bg-white hover:border-[#147354]"
+        } ${isLoading ? "cursor-wait" : ""}`}
       >
         <input
           ref={fileInputRef}
@@ -68,41 +71,40 @@ export function ImageUploader({ onUpload, isLoading }: ImageUploaderProps) {
           }}
         />
 
-        <ImagePlus className="h-14 w-14 text-[#10B981]" strokeWidth={1.5} />
-
-        <h2 className="mt-4 text-[24px] font-bold leading-tight text-[#111827]">
-          Upload an Image
-        </h2>
-
-        <p className="mt-2 text-[15px] text-[#6B7280] sm:text-[16px]">
-          Drag &amp; drop your image here, or click to browse
-        </p>
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#eaf4ed] text-[#146347]">
+          <ImagePlus aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-[#122820]">Drop an image here</p>
+          <p id={formatsId} className="mt-0.5 text-xs leading-5 text-[#4b6359]">JPG, PNG or WebP, up to 25 MB</p>
+        </div>
 
         <button
           type="button"
+          aria-describedby={formatsId}
           onClick={(event) => {
             event.stopPropagation();
             openPicker();
           }}
           disabled={isLoading}
-          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#10B981] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#059669] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[0.7rem] bg-[#146347] px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0d4e36] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#146347] disabled:cursor-wait disabled:opacity-60 sm:w-auto"
         >
           {isLoading ? (
             <>
-              <Loader2 className="h-5 w-5 animate-spin" />
-              Processing...
+              <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
+              Uploading…
             </>
           ) : (
             <>
-              <Upload className="h-5 w-5" />
-              Choose Image
+              <Upload aria-hidden="true" className="h-4 w-4" />
+              Choose image
             </>
           )}
         </button>
       </div>
 
       {error && (
-        <div className="mt-4 flex items-center justify-center gap-2 text-sm text-red-600">
+        <div role="alert" className="mt-3 flex items-center gap-2 text-sm text-red-700">
           <AlertCircle className="h-4 w-4" />
           <span>{error}</span>
         </div>

@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+
+export const metadata: Metadata = {
+  title: "Background Removal Examples",
+  description: "See how to upload an image, select objects and export a transparent PNG with Intellbac.",
+  alternates: { canonical: "/examples" },
+};
 
 const EXAMPLES = [
   {

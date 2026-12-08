@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ScanSearch, MousePointer2, Layers } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+
+export const metadata: Metadata = {
+  title: "How to Remove an Image Background",
+  description: "Learn how to select objects, refine a selection and save a transparent PNG with Intellbac.",
+  alternates: { canonical: "/how-it-works" },
+};
 
 const STEPS = [
   {

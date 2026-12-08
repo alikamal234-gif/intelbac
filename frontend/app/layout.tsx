@@ -1,9 +1,19 @@
 import type { Metadata } from "next";
+import { site } from "@/lib/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Intellbac — Remove Background from Your Images",
-  description: "Select the objects you want to keep and get a clean, transparent result in seconds.",
+  metadataBase: new URL(site.url),
+  title: { default: site.title, template: "%s | Intellbac" },
+  description: site.description,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: site.name,
+    title: site.title,
+    description: site.description,
+    images: [{ url: "/etape_3.png", alt: "Intellbac's before-and-after background removal preview" }],
+  },
 };
 
 export default function RootLayout({

@@ -38,11 +38,11 @@ export function ObjectSelector({
 }: ObjectSelectorProps) {
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm flex flex-col h-full">
-      <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
         <div className="flex items-center space-x-2">
           <Layers className="w-5 h-5 text-emerald-600" />
           <h3 className="text-sm font-semibold text-gray-900">
-            {showRegionTools ? "Selected Regions" : "Objects"} ({selectedIds.size}/{objects.length})
+            {showRegionTools ? "Regions" : "Objects"}
           </h3>
         </div>
 
@@ -85,13 +85,19 @@ export function ObjectSelector({
             disabled={selectedIds.size === 0 || previewLoading}
             className="inline-flex items-center justify-center space-x-1.5 text-xs font-medium px-3 py-2 rounded-lg border border-gray-200 text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
           >
-            {previewLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eye className="w-3.5 h-3.5" />}
+            {previewLoading ? <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" /> : <Eye className="w-3.5 h-3.5" />}
             <span>Preview selected</span>
           </button>
         </div>
       )}
 
-      <div className="mt-3 space-y-2 overflow-y-auto max-h-[380px] pr-1">
+      {objects.length > 0 && (
+        <p role="status" className="mt-3 text-xs font-medium text-slate-600">
+          <span className="font-semibold tabular-nums text-emerald-800">{selectedIds.size}</span> of {objects.length} selected
+        </p>
+      )}
+
+      <div className={`mt-2 max-h-[380px] space-y-2 overflow-y-auto p-1 ${objects.length > 0 ? "editor-enter" : ""}`}>
         {objects.map((object) => {
           const isSelected = selectedIds.has(object.id);
           const isHovered = hoveredId === object.id;
@@ -99,62 +105,65 @@ export function ObjectSelector({
           const isRegion = Boolean(object.source && object.source !== "yolo");
 
           return (
-            <div
+            <button
               key={object.id}
+              type="button"
+              aria-pressed={isSelected}
               onClick={() => onToggle(object.id)}
               onMouseEnter={() => onHover(object.id)}
               onMouseLeave={() => onHover(null)}
-              className={`flex items-center justify-between p-2 rounded-lg border cursor-pointer transition-all duration-150 ${
+              onFocus={() => onHover(object.id)}
+              onBlur={() => onHover(null)}
+              className={`group flex w-full items-center gap-3 rounded-xl border p-2 text-left shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 motion-safe:transition motion-safe:duration-200 motion-safe:active:scale-[0.98] ${
                 isSelected
                   ? isHovered
-                    ? "border-emerald-600 bg-emerald-100/60 shadow-sm"
-                    : "border-emerald-500 bg-emerald-50/50"
+                    ? "border-emerald-500 bg-emerald-100/70"
+                    : "border-emerald-200 bg-emerald-50/70"
                   : isHovered
-                  ? "border-gray-400 bg-gray-50/90 shadow-sm"
-                  : "border-gray-200 bg-white"
+                    ? "border-slate-400 bg-slate-50"
+                    : "border-slate-200 bg-white"
               }`}
             >
-              <div className="flex items-center space-x-3">
-                <div
-                  className={`w-5 h-5 rounded flex items-center justify-center border transition-colors flex-shrink-0 ${
-                    isSelected
-                      ? "bg-emerald-500 border-emerald-500 text-white"
-                      : isHovered
-                      ? "border-gray-400 bg-gray-50"
-                      : "border-gray-300 bg-white"
-                  }`}
-                >
-                  {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                </div>
-
-                <div className="w-11 h-11 rounded-md overflow-hidden bg-gray-100 border border-gray-200 flex-shrink-0 flex items-center justify-center">
-                  {thumbnailSrc ? (
-                    <img src={thumbnailSrc} alt={object.label} className="w-full h-full object-cover" loading="lazy" />
-                  ) : (
-                    <ImageIcon className="w-5 h-5 text-gray-400" />
-                  )}
-                </div>
-
-                <div>
-                  <p className="text-sm font-semibold text-gray-900 leading-tight">{object.label}</p>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    {isRegion
-                      ? `Region · ${object.area_pixels ?? 0} px`
-                      : `Confidence: ${(object.confidence * 100).toFixed(1)}%`}
-                  </p>
-                </div>
-              </div>
-
-              <span className="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-600 font-mono font-medium">
-                {object.id}
+              <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                {thumbnailSrc ? (
+                  <img
+                    src={thumbnailSrc}
+                    alt=""
+                    className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:scale-110"
+                    loading="lazy"
+                  />
+                ) : (
+                  <ImageIcon aria-hidden="true" className="h-5 w-5 text-slate-400" />
+                )}
               </span>
-            </div>
+              <span className="min-w-0 flex-1">
+                <span className="block break-words text-sm font-semibold leading-tight text-slate-900">{object.label}</span>
+                <span className="mt-0.5 block text-xs text-slate-600">
+                  {isRegion
+                    ? `Region · ${object.area_pixels ?? 0} px`
+                    : `${Math.round(object.confidence * 100)}% confidence`}
+                </span>
+              </span>
+              <span
+                aria-hidden="true"
+                className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border motion-safe:transition-colors ${
+                  isSelected ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-300 bg-white text-emerald-700"
+                }`}
+              >
+                <Check
+                  className={`h-4 w-4 motion-safe:transition ${
+                    isSelected ? "scale-100 opacity-100" : "scale-50 opacity-0"
+                  }`}
+                  strokeWidth={2.75}
+                />
+              </span>
+            </button>
           );
         })}
 
         {objects.length === 0 && (
           <div className="py-8 text-center text-gray-400">
-            <p className="text-xs">No items available. Use the controls below to choose an object.</p>
+            <p className="text-xs">No objects detected yet.</p>
           </div>
         )}
       </div>

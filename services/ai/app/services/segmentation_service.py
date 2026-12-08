@@ -165,7 +165,7 @@ class SegmentationService:
                 session.combined_mask_bytes = combined_buf.getvalue()
 
                 if all(obj_id in session.automatic_regions for obj_id in selected_object_ids):
-                    engine = "SAM 2 region masks"
+                    engine = "precomputed instance masks"
                 else:
                     engine = "SAM 2 Large" if use_sam2 else "YOLO fallback"
                 timer.success(

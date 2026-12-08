@@ -5,6 +5,7 @@ import { CanvasInteractionMode, DetectedObject, ManualBox, PromptPoint } from "@
 
 interface ImageCanvasProps {
   imageUrl: string;
+  isProcessing: boolean;
   detectedObjects: DetectedObject[];
   selectedObjectIds: Set<string>;
   hoveredId: string | null;
@@ -21,6 +22,7 @@ interface ImageCanvasProps {
 
 export function ImageCanvas({
   imageUrl,
+  isProcessing,
   detectedObjects,
   selectedObjectIds,
   hoveredId,
@@ -138,7 +140,6 @@ export function ImageCanvas({
           return (
             <g
               key={obj.id}
-              className="transition-all duration-150"
               style={{ cursor: isManual ? "default" : "pointer", pointerEvents: isManual ? "none" : "auto" }}
               onClick={() => onToggleSelection(obj.id)}
               onMouseEnter={() => onHover(obj.id)}
@@ -146,16 +147,19 @@ export function ImageCanvas({
             >
               {obj.mask_polygon && obj.mask_polygon.length > 2 && (
                 <polygon
+                  className="editor-outline"
                   points={obj.mask_polygon.map((point) => `${point[0]},${point[1]}`).join(" ")}
                   fill={isSelected ? "#10B981" : isHovered ? "#3B82F6" : "#6B7280"}
-                  fillOpacity={isSelected ? 0.38 : isHovered ? 0.2 : 0.08}
+                  fillOpacity={isSelected ? (isHovered ? 0.44 : 0.32) : isHovered ? 0.2 : 0.06}
                   stroke={isSelected ? "#10B981" : isHovered ? "#2563EB" : "#9CA3AF"}
                   strokeWidth={isSelected || isHovered ? "2.5" : "1.5"}
                   strokeDasharray={isSelected ? "none" : "4 2"}
+                  vectorEffect="non-scaling-stroke"
                 />
               )}
 
               <rect
+                className="editor-outline"
                 x={x_min}
                 y={y_min}
                 width={boxWidth}
@@ -165,6 +169,7 @@ export function ImageCanvas({
                 stroke={isSelected ? "#10B981" : isHovered ? "#2563EB" : "#9CA3AF"}
                 strokeWidth={isHovered ? "3.5" : isSelected ? "3" : "1.5"}
                 strokeDasharray={isSelected ? "none" : "3 3"}
+                vectorEffect="non-scaling-stroke"
               />
 
               <rect
@@ -229,6 +234,10 @@ export function ImageCanvas({
           />
         )}
       </svg>
+
+      {isProcessing && (
+        <div aria-hidden="true" className="editor-scan pointer-events-none absolute inset-0 overflow-hidden ring-1 ring-inset ring-emerald-400/70" />
+      )}
     </div>
   );
 }

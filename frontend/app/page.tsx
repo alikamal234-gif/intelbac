@@ -2,17 +2,17 @@
 
 import React from "react";
 import { useBackgroundRemover } from "@/hooks/useBackgroundRemover";
-import { ImageUploader } from "@/components/ImageUploader";
+import { HomeLanding } from "@/components/HomeLanding";
 import { ImageCanvas } from "@/components/ImageCanvas";
 import { ObjectSelector } from "@/components/ObjectSelector";
 import { ProcessingPanel } from "@/components/ProcessingPanel";
 import { BeforeAfterSlider } from "@/components/BeforeAfterSlider";
 import { ExportButton } from "@/components/ExportButton";
 import { SiteHeader } from "@/components/SiteHeader";
-import { ProcessSteps } from "@/components/ProcessSteps";
 import { SiteFooter } from "@/components/SiteFooter";
 import { LoadingPipeline } from "@/components/LoadingPipeline";
 import { ApiService } from "@/services/api";
+import { site } from "@/lib/site";
 import {
   RotateCcw,
   AlertCircle,
@@ -25,6 +25,13 @@ import {
   Play,
   Loader2,
 } from "lucide-react";
+
+const website = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: site.name,
+  url: `${site.url}/`,
+});
 
 export default function Home() {
   const {
@@ -67,60 +74,33 @@ export default function Home() {
 
   const isUploaded = !!imageUpload;
   const isCompleted = step === "completed" && !!removalResult;
+  const isRemoving = step === "segmenting" || step === "removing_background";
+  const isBusy = step === "uploading" || step === "detecting" || isRemoving;
   const displayOriginalUrl = localPreviewUrl || (imageUpload ? ApiService.getOriginalImageUrl(imageUpload.image_id) : "");
   const hasPromptInput = promptPoints.length > 0 || promptBox !== null;
 
   return (
     <main id="top" className="flex min-h-screen flex-col overflow-x-hidden bg-white text-[#111827]">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: website }} />
       <SiteHeader uploadHref={isUploaded ? "#workspace" : "#upload"} />
 
       {!isUploaded ? (
-        <section className="relative flex-1 overflow-hidden lg:h-[calc(100svh-125px)] lg:flex-none">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -left-40 -top-44 h-[380px] w-[380px] rounded-full"
-            style={{ background: "radial-gradient(circle, #ECFDF5 0%, rgba(236,253,245,0) 70%)" }}
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-52 -right-40 h-[440px] w-[440px] rounded-full"
-            style={{ background: "radial-gradient(circle, #ECFDF5 0%, rgba(236,253,245,0) 70%)" }}
-          />
-
-          <div className="relative mx-auto flex min-h-full max-w-[1240px] flex-col justify-center px-4 pb-8 pt-8 text-center sm:px-6 lg:px-8 lg:pb-5 lg:pt-5">
-            <h1 className="text-[34px] font-bold leading-[1.02] tracking-tight sm:text-[40px] lg:text-[clamp(38px,4.8vh,52px)]">
-              <span className="block text-[#111827]">Remove Background</span>
-              <span className="block text-[#10B981]">from Your Images</span>
-            </h1>
-
-            <p className="mx-auto mt-3 max-w-[720px] text-[16px] leading-relaxed text-[#6B7280] sm:text-[17px] lg:text-[18px]">
-              Select the objects you want to keep and get a clean, transparent result in seconds.
-            </p>
-
-            <ProcessSteps />
-
-            {(step === "uploading" || step === "detecting") && (
-              <LoadingPipeline step={step} className="mt-5" />
-            )}
-
-            <div id="upload" className="mx-auto mt-9 w-full max-w-[880px] scroll-mt-24 lg:mt-6">
-              <ImageUploader
-                onUpload={handleUpload}
-                isLoading={step === "uploading" || step === "detecting"}
-              />
-            </div>
-          </div>
-        </section>
+        <HomeLanding step={step} errorMessage={errorMessage} onUpload={handleUpload} />
       ) : (
         <div id="workspace" className="mx-auto w-full max-w-[1240px] flex-1 scroll-mt-28 px-4 py-8 sm:px-6 lg:px-8">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-[#111827]">Select Objects</h1>
-              <p className="mt-1 text-sm text-[#6B7280]">Choose what to keep, then remove the background.</p>
+              <h1 className="text-2xl font-bold tracking-tight text-[#111827]">
+                {step === "detecting" ? "Analyze Image" : isRemoving ? "Remove Background" : isCompleted ? "Your Image" : "Select Objects"}
+              </h1>
+              {!isBusy && !isCompleted && (
+                <p className="mt-1 text-sm text-[#6B7280]">Choose what to keep, then remove the background.</p>
+              )}
             </div>
             <button
               onClick={reset}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] px-3 py-2 text-xs font-medium text-[#6B7280] transition-colors hover:bg-[#FAFAFA] hover:text-[#111827]"
+              disabled={isBusy}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] px-3 py-2 text-xs font-medium text-[#6B7280] transition-colors hover:bg-[#FAFAFA] hover:text-[#111827] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Start Over
@@ -147,7 +127,7 @@ export default function Home() {
           )}
 
           {isCompleted && removalResult ? (
-            <div className="mx-auto max-w-4xl space-y-6">
+            <div className="editor-enter mx-auto max-w-4xl space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] pb-4">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-5 w-5 text-[#10B981]" />
@@ -184,21 +164,22 @@ export default function Home() {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+            <div inert={isBusy} className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
               <div className="space-y-3 lg:col-span-8">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold text-[#111827]">Image Preview</h2>
-                  <span className="text-xs text-[#6B7280]">
+                  {!isBusy && <span className="text-xs text-[#6B7280]">
                     {interactionMode === "select"
                       ? "Click a region to select or deselect it"
                       : interactionMode === "box"
                       ? "Drag on the image to draw a box"
                       : "Click the image to add or remove a point"}
-                  </span>
+                  </span>}
                 </div>
 
                 <ImageCanvas
                   imageUrl={displayOriginalUrl}
+                  isProcessing={isBusy}
                   detectedObjects={detectedObjects}
                   selectedObjectIds={selectedObjectIds}
                   hoveredId={hoveredObjectId}
@@ -290,7 +271,7 @@ export default function Home() {
                           className="inline-flex items-center gap-1.5 rounded-lg bg-[#10B981] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#059669] disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           {promptLoading ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" />
                           ) : (
                             <Play className="h-3.5 w-3.5" />
                           )}
