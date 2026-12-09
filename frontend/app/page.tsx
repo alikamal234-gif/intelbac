@@ -31,7 +31,8 @@ const website = JSON.stringify({
   "@type": "WebSite",
   name: site.name,
   url: `${site.url}/`,
-});
+  description: site.description,
+}).replace(/</g, "\\u003c");
 
 export default function Home() {
   const {

@@ -47,7 +47,7 @@ export default function HowItWorksPage() {
 
         <div className="relative mx-auto max-w-[1240px] px-4 pb-16 pt-16 text-center sm:px-6 sm:pt-20 lg:px-8">
           <h1 className="text-[38px] font-bold leading-tight tracking-tight sm:text-[48px] lg:text-[56px]">
-            How It Works
+            How to Remove an Image Background
           </h1>
 
           <p className="mx-auto mt-4 max-w-[680px] text-[16px] leading-relaxed text-[#6B7280] sm:text-[18px]">

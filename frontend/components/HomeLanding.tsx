@@ -15,6 +15,17 @@ interface HomeLandingProps {
   onUpload: (file: File) => void;
 }
 
+const BACKGROUND_REMOVAL_QUESTIONS = [
+  {
+    question: "Can I keep more than one object in a photo?",
+    answer: "Yes. Select each object you want to keep before removing the background. You can also use points or a box to refine the selection.",
+  },
+  {
+    question: "Does removing the background resize my image?",
+    answer: "The transparent PNG keeps the original width and height. You can place the cutout over a new color or photo, or use it in a product listing or design.",
+  },
+];
+
 export function HomeLanding({ step, errorMessage, onUpload }: HomeLandingProps) {
   const [split, setSplit] = useState(52);
   const isUploading = step === "uploading";
@@ -28,7 +39,7 @@ export function HomeLanding({ step, errorMessage, onUpload }: HomeLandingProps) 
               Remove image <span className="block text-[#147354]">backgrounds.</span>
             </h1>
             <p className="mt-5 max-w-[420px] text-base leading-7 text-[#456056] sm:text-[17px]">
-              Choose the objects you want to keep and download a transparent PNG at the original resolution.
+              Remove a photo background online with Intellbac. Choose what to keep and download a transparent PNG.
             </p>
 
             <div id="upload" className="mt-7 max-w-[465px] scroll-mt-24">
@@ -100,6 +111,22 @@ export function HomeLanding({ step, errorMessage, onUpload }: HomeLandingProps) 
       </section>
 
       <ProcessSteps />
+
+      <section className="border-t border-[#e1ebe4] bg-[#f4f8f3]" aria-labelledby="background-removal-questions">
+        <div className="mx-auto max-w-[1240px] px-4 py-8 sm:px-6 lg:px-8 lg:py-9">
+          <h2 id="background-removal-questions" className="text-lg font-bold tracking-tight text-[#122820]">
+            Questions about background removal
+          </h2>
+          <dl className="mt-4 grid gap-5 sm:grid-cols-2 sm:gap-6">
+            {BACKGROUND_REMOVAL_QUESTIONS.map(({ question, answer }) => (
+              <div key={question}>
+                <dt className="text-sm font-semibold text-[#122820]">{question}</dt>
+                <dd className="mt-1 text-sm leading-6 text-[#4b6359]">{answer}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
     </div>
   );
 }

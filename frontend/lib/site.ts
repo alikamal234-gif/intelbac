@@ -1,7 +1,7 @@
 export const site = {
   name: "Intellbac",
   url: "https://intellbac.khawacode.tech",
-  title: "Intellbac – AI Background Remover",
+  title: "Remove Background from Images Online | Intellbac",
   description:
-    "Remove image backgrounds online with Intellbac. Select the objects you want to keep and download a transparent PNG at the original resolution.",
+    "Remove the background from a photo with Intellbac's AI background remover. Choose which objects to keep and download a full-resolution transparent PNG.",
 };
