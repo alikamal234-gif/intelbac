@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: { default: site.title, template: "%s | Intellbac" },
   description: site.description,
+  verification: { google: "lDKsSXgy_-vOXU9uQ3yWzCLYoMid2bsXvRoQr0CAxDY" },
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
